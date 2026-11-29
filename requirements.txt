@@ -1,6 +1,6 @@
-pandas>=2.0,<3
+pandas
 selenium
 nltk
 pysentimiento
 pytest
-flask>=3.0,<4
+flask
