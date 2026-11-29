@@ -4,7 +4,6 @@ perfil_scraper_ml/
 __pycache__/
 *.csv
 *.png
-*.html
 .git/
 
 # Excepción: los CSV de data/ SÍ deben entrar a la imagen (los sirve la API)

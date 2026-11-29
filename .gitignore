@@ -31,7 +31,6 @@ __pycache__/
 # Archivos locales generados por el scraper
 *.csv
 *.png
-*.html
 Scraping/.idea
 
 # Excepción: los CSV de la carpeta data/ SÍ se suben (los necesita el despliegue)
