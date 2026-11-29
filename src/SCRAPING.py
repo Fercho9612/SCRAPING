@@ -4,6 +4,8 @@ Scraper Éxito Colombia - catálogo (todas las páginas) + detalle + sentimiento
 - Adaptado para la estructura web de Éxito (VTEX).
 - Scroll y paginación para recorrer el listado.
 - Perfil persistente y análisis de sentimiento con pysentimiento/nltk.
+- Ejecución local y supervisada: si el sitio muestra una verificación
+  de seguridad, la persona la resuelve manualmente y continúa con ENTER.
 """
 import sys
 import os
@@ -68,6 +70,10 @@ SCROLL_PASOS = 20           # scrolls máximos por página
 USAR_PERFIL = True          # reutiliza cookies/sesión
 CERRAR_AL_FINAL = False     # False = espera ENTER antes de cerrar
 
+# CAMBIO: rango de precios razonable para un computador (en pesos colombianos)
+PRECIO_MIN_VALIDO = 100_000
+PRECIO_MAX_VALIDO = 50_000_000
+
 # Selectores adaptados a la estructura típica de Éxito / VTEX
 SEL_ITEMS = "article, div[class*='productCard'], div[data-fs-product-card]"
 SEL_DESC = "div[data-fs-product-description], div[class*='description'], section[class*='product-description']"
@@ -121,13 +127,10 @@ def obtener_opciones_navegador():
     options.add_argument("--disable-gpu")
     options.add_argument("--window-size=1366,900")
     options.add_argument("--lang=es-CO")
-    options.add_argument("user-agent=Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-                         "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36")
-    options.add_argument("--disable-blink-features=AutomationControlled")
-    options.add_experimental_option("excludeSwitches", ["enable-automation"])
-    options.add_experimental_option("useAutomationExtension", False)
     options.add_argument("--no-first-run")
     options.add_argument("--no-default-browser-check")
+    # CAMBIO: se eliminaron el user-agent falso, --disable-blink-features=AutomationControlled
+    # y excludeSwitches/useAutomationExtension (opciones para disimular la automatización).
 
     # Activar headless automáticamente si corre en GitHub Actions o CI
     if os.environ.get("CI") or os.environ.get("GITHUB_ACTIONS"):
@@ -176,16 +179,28 @@ def pausa_hasta_enter(motivo="Cuando termines, pulsa [ENTER] aquí"):
     except (EOFError, OSError):
         print("⚠️  Sin consola interactiva; continúo.", flush=True)
 
+
+def es_entorno_ci():
+    return bool(os.environ.get("CI") or os.environ.get("GITHUB_ACTIONS"))
+
 # ==========================================
 # 3. UTILIDADES DE DATOS
 # ==========================================
 def precio_a_numero(texto):
+    """CAMBIO: extrae el PRIMER precio con formato colombiano (ej. $ 3.999.000).
+
+    Antes se borraban todos los caracteres no numéricos, lo que unía en un solo
+    número el precio actual, el precio tachado y el porcentaje de descuento.
+    Ahora se buscan grupos con separador de miles y se descartan los valores
+    fuera de un rango razonable.
+    """
     if not texto:
         return None
-    digitos = re.sub(r"[^\d]", "", texto)
-    if not digitos:
-        return None
-    return int(digitos)
+    for crudo in re.findall(r"\d{1,3}(?:[.,]\d{3})+", texto):
+        valor = int(re.sub(r"[^\d]", "", crudo))
+        if PRECIO_MIN_VALIDO <= valor <= PRECIO_MAX_VALIDO:
+            return valor
+    return None
 
 
 _sia = SentimentIntensityAnalyzer()
@@ -377,6 +392,12 @@ def main():
     try:
         print(f"🌐 Navegando al catálogo:\n   {URL_BASE}", flush=True)
         navegar(driver, URL_BASE, "listado")
+
+        # CAMBIO: si el sitio muestra una verificación de seguridad, la persona
+        # la resuelve manualmente en el navegador. En el CI no hay consola, se omite.
+        if not es_entorno_ci():
+            pausa_hasta_enter("Si aparece una verificación de seguridad (Cloudflare), "
+                              "resuélvela tú en el navegador y luego pulsa ENTER")
 
         df_cat = extraer_catalogo(driver)
         reporte_calidad(df_cat)
