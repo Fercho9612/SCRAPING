@@ -39,7 +39,5 @@ Scraping/.idea
 !data/*.csv
 
 # Archivos de datos generados localmente (capturas de prueba antiguas)
-catalogo_mercadolibre.csv
-detalles_sentimientos_mercadolibre.csv
 diagnostico_ml.png
 diagnostico_ml.html

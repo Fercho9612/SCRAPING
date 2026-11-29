@@ -7,8 +7,9 @@ COPY requirements-web.txt .
 RUN pip install --no-cache-dir -r requirements-web.txt
 
 COPY src/app.py /app/src/app.py
+COPY src/ /app/src/templates/
 COPY data/ /app/data/
-COPY src/ /app/src/templates/dashboard.html
+
 
 # Railway inyecta PORT; 8080 es el valor por defecto local
 ENV PORT=8080
